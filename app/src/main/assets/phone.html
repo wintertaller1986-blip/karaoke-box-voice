@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chọn bài</title><style>
+body{margin:0;padding:12px;background:#1b1035;color:#fff;font:16px sans-serif}
+input,button{font:inherit;border:0;border-radius:6px;padding:10px}input{width:100%;box-sizing:border-box;margin-bottom:8px}
+button{background:#3a2a66;color:#fff;margin:4px 4px 0 0}.on{background:#ff5fa2}
+li{list-style:none;padding:10px 0;border-bottom:1px solid #3a2a66}ul{padding:0}#now{color:#ffd75e;margin:10px 0}
+</style>
+<form id="f"><input id="q" placeholder="Tên bài hát hoặc ca sĩ" enterkeyhint="search"></form>
+<div id="now"></div>
+<div id="tabs"></div><ul id="list"></ul>
+<button id="k">Nhập khóa YouTube API</button>
+<script>
+const $=i=>document.getElementById(i),names={res:'Kết quả',queue:'Hàng chờ',fav:'Yêu thích',history:'Lịch sử'};
+let s={queue:[],fav:[],history:[]},res=[],tab='res',msg='',last='';
+const dec=t=>new DOMParser().parseFromString(t,'text/html').body.textContent;
+const el=(tag,text,fn,cls)=>{const e=document.createElement(tag);e.textContent=text;e.onclick=fn;if(cls)e.className=cls;return e};
+async function cmd(a,o={}){s=await(await fetch('/api/cmd?'+new URLSearchParams({a,...o}))).json();draw()}
+function draw(){
+$('now').replaceChildren(s.current?'Đang hát: '+dec(s.current.t)+' ':'Chưa có bài nào đang hát');
+if(s.current)$('now').append(el('button','Bỏ bài',()=>cmd('next',{uid:s.current.uid})));
+$('tabs').replaceChildren(...Object.keys(names).map(k=>el('button',names[k],()=>{tab=k;draw()},k===tab?'on':'')));
+const items=tab==='res'?res:s[tab];
+$('list').replaceChildren(...items.map(x=>{const li=el('li',''),o={id:x.id,t:x.t};li.append(el('div',dec(x.t)));
+if(tab==='queue')li.append(el('button','Ưu tiên',()=>cmd('up',{uid:x.uid})),el('button','Xóa',()=>cmd('remove',{uid:x.uid})));
+else li.append(el('button','Thêm',()=>cmd('add',o)),el('button','Hát trước',()=>cmd('top',o)),
+el('button',s.fav.some(f=>f.id===x.id)?'Bỏ thích':'Thích',()=>cmd('fav',o)));return li}));
+if(!items.length)$('list').append(el('li',msg&&tab==='res'?msg:'Chưa có bài. Hãy tìm và thêm bài.'))}
+$('f').onsubmit=async e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();tab='res';res=[];msg='Đang tìm…';draw();
+try{const d=await(await fetch('/api/search?q='+encodeURIComponent(q))).json();
+res=(d.items||[]).map(i=>({id:i.id.videoId,t:i.snippet.title}));msg=d.error||'Không tìm thấy bài'}catch(e){msg='Mất kết nối với box'}draw()};
+$('k').onclick=()=>{const v=prompt('Dán khóa YouTube Data API v3');if(v)cmd('key',{v})};
+async function tick(){try{const t=await(await fetch('/api/state')).text();if(t!==last){last=t;s=JSON.parse(t);draw()}}catch(e){}setTimeout(tick,2000)}
+draw();tick();
+</script>
